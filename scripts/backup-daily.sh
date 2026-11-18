@@ -3,12 +3,18 @@ set -Eeuo pipefail
 umask 077
 export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 
-USB_MOUNT="${USB_MOUNT:-/media/devmon/sdb2-scsi-1ExternalUSB3.0}"
+USB_MOUNT="${USB_MOUNT:-/media/devmon/sda2-scsi-1ExternalUSB3.0}"
 ROOT="$USB_MOUNT/Backups/smart-sdmk"
 APP=/DATA/AppData/sistem-informasi
 
 if ! mountpoint -q "$USB_MOUNT"; then
   echo "Backup dibatalkan: USB tidak terpasang di $USB_MOUNT" >&2
+  exit 1
+fi
+
+# A Docker bind mount can point at an ordinary directory on the system disk.
+if [[ "$(stat -c %d "$USB_MOUNT")" == "$(stat -c %d "$APP")" ]]; then
+  echo "Backup dibatalkan: tujuan berada di disk internal aplikasi" >&2
   exit 1
 fi
 
@@ -30,7 +36,7 @@ echo "Started $(date -Is) / $(TZ=Asia/Jakarta date -Is)"
 
 # Preserve source, deployment secrets and actual runtime configuration.
 tar --exclude=source/node_modules --exclude=source/.next -czf "$stage/system.tar.gz" -C "$APP" source
-docker inspect sisdmk2-app-nextjs smart-sdmk-dev sisdmk2-postgres > "$stage/containers.json"
+docker inspect sisdmk2-app-nextjs sisdmk2-postgres > "$stage/containers.json"
 docker exec sisdmk2-postgres sh -ec 'pg_dumpall -U "$POSTGRES_USER" --globals-only' > "$stage/postgres-globals.sql"
 docker exec sisdmk2-postgres sh -ec 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atc "SELECT datname FROM pg_database WHERE NOT datistemplate ORDER BY datname"' > "$stage/databases.txt"
 while IFS= read -r database; do

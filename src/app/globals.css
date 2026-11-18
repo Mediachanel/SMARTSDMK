@@ -392,6 +392,7 @@ h3 {
 
 .pdf-export-root .print-drh-data-row {
   display: grid;
+  align-items: center;
   grid-template-columns: 128px 15px 1fr;
   column-gap: 4px;
   margin-top: 8px;
@@ -638,6 +639,7 @@ h3 {
 
   .print-drh-data-row {
     display: grid;
+    align-items: center;
     grid-template-columns: 34mm 4mm 1fr;
     column-gap: 1mm;
     margin-top: 2.2mm;

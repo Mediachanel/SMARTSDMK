@@ -133,21 +133,30 @@ async function previewProfilePdf(element, filename) {
   const html2canvas = html2canvasModule.default || html2canvasModule;
   const images = [];
   const previews = [];
-  for (const page of pages) {
-    const canvas = await html2canvas(page, {
-      backgroundColor: "#ffffff",
-      scale: 3,
-      useCORS: true,
-      allowTaint: true,
-      logging: false
-    });
-    const dataUrl = canvas.toDataURL("image/jpeg", 0.96);
-    previews.push(dataUrl);
-    images.push({
-      width: canvas.width,
-      height: canvas.height,
-      bytes: dataUrlBytes(dataUrl)
-    });
+  // html2canvas measures font baselines with a hidden 1px image in the live
+  // document. Tailwind's block image reset pushes that baseline down.
+  const fontMetricsStyle = document.createElement("style");
+  fontMetricsStyle.textContent = 'body > div > img[width="1"][height="1"] { display: inline-block; }';
+  document.head.appendChild(fontMetricsStyle);
+  try {
+    for (const page of pages) {
+      const canvas = await html2canvas(page, {
+        backgroundColor: "#ffffff",
+        scale: 3,
+        useCORS: true,
+        allowTaint: true,
+        logging: false
+      });
+      const dataUrl = canvas.toDataURL("image/jpeg", 0.96);
+      previews.push(dataUrl);
+      images.push({
+        width: canvas.width,
+        height: canvas.height,
+        bytes: dataUrlBytes(dataUrl)
+      });
+    }
+  } finally {
+    fontMetricsStyle.remove();
   }
   const pdfBytes = createPdfFromJpegs(images);
   const url = URL.createObjectURL(new Blob([pdfBytes], { type: "application/pdf" }));
