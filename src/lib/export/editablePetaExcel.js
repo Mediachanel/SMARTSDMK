@@ -383,7 +383,71 @@ function addEditableDiagram({ worksheet, content }) {
   return { columnCount, rowCount };
 }
 
+function addCombinedDetailWorksheet(workbook, data) {
+  const detail = workbook.addWorksheet("Data Detail", {
+    views: [{ state: "frozen", ySplit: 1 }],
+  });
+  detail.addRow([
+    "No.",
+    "Nomenklatur ORB/Pergub",
+    "KL ORB",
+    "Nomenklatur Menpan",
+    "KL Menpan",
+    "Atasan Langsung",
+    "Rumpun Jabatan",
+    "PNS Bezetting",
+    "PNS Kebutuhan",
+    "PNS Selisih (B-K)",
+    "Non PNS Bezetting",
+    "Non PNS Kebutuhan",
+    "Non PNS Selisih (B-K)",
+    "UKPD",
+  ]);
+  (data.positions || []).forEach((position, index) => {
+    const asnB = Number(position.bezetting_asn) || 0;
+    const asnK = Number(position.kebutuhan_asn) || 0;
+    const nonB = Number(position.bezetting_non_asn) || 0;
+    const nonK = Number(position.kebutuhan_non_asn) || 0;
+    detail.addRow([
+      index + 1,
+      position.nama_jabatan_orb || "",
+      position.kelas_jabatan_orb || "",
+      position.nama_jabatan_menpan || "",
+      position.kelas_jabatan_menpan || "",
+      position.atasan_langsung || "",
+      position.rumpun_jabatan || "",
+      asnB,
+      asnK,
+      asnB - asnK,
+      nonB,
+      nonK,
+      nonB - nonK,
+      data.selectedUkpd || data.template || "",
+    ]);
+  });
+  detail.getRow(1).eachCell((cell) => {
+    cell.font = { bold: true, color: { argb: "FFFFFFFF" } };
+    cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF0A2540" } };
+    cell.alignment = { vertical: "middle", horizontal: "center", wrapText: true };
+  });
+  detail.columns.forEach((column, index) => {
+    column.width = Math.min(
+      55,
+      Math.max(index === 0 ? 7 : 12, ...column.values.slice(1).map((value) => String(value || "").length + 2)),
+    );
+  });
+  detail.eachRow((row, rowNumber) => {
+    row.alignment = { vertical: "top", wrapText: true };
+    if (rowNumber > 1 && rowNumber % 2 === 0)
+      row.eachCell((cell) => {
+        cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF1F5F9" } };
+      });
+  });
+  detail.autoFilter = { from: "A1", to: "N1" };
+}
+
 function addDetailWorksheet(workbook, data, group) {
+  if (group === "GABUNG") return addCombinedDetailWorksheet(workbook, data);
   const detail = workbook.addWorksheet("Data Detail", {
     views: [{ state: "frozen", ySplit: 1 }],
   });

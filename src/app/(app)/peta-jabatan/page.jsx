@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { AlertTriangle, Building2, FileImage, FileSpreadsheet, Loader2, Network, Printer, Search } from "lucide-react";
 import PageHeader from "@/components/layout/PageHeader";
 import ErrorState from "@/components/ui/ErrorState";
@@ -61,6 +62,11 @@ function positionTitle(position) {
 }
 
 function metrics(position, group) {
+  if (group === "GABUNG") {
+    const b = (Number(position.bezetting_asn) || 0) + (Number(position.bezetting_non_asn) || 0);
+    const k = (Number(position.kebutuhan_asn) || 0) + (Number(position.kebutuhan_non_asn) || 0);
+    return { b, k, s: b - k };
+  }
   const b = Number(group === "ASN" ? position.bezetting_asn : position.bezetting_non_asn) || 0;
   const k = Number(group === "ASN" ? position.kebutuhan_asn : position.kebutuhan_non_asn) || 0;
   return { b, k, s: b - k };
@@ -158,6 +164,7 @@ function PositionTable({ title, positions, group, search, sideConnector = false,
   const keyword = textKey(search);
   const rows = positions.filter((position) => !keyword || textKey(positionTitle(position)).includes(keyword));
   if (!rows.length) return null;
+  if (group === "GABUNG") return <CombinedPositionTable title={title} rows={rows} sideConnector={sideConnector} connectorWidth={connectorWidth} />;
   return (
     <div className="relative z-10 mt-2 border border-slate-500 bg-white">
       {title && textKey(title) !== "NAMA JABATAN" ? <div className="border-b border-slate-500 bg-white px-1.5 py-1 text-center text-[8px] font-black uppercase">{title}</div> : null}
@@ -174,6 +181,44 @@ function PositionTable({ title, positions, group, search, sideConnector = false,
               <td className="border-r border-t border-slate-300 px-0.5 py-1 text-center">{value.b}</td>
               <td className="border-r border-t border-slate-300 px-0.5 py-1 text-center">{value.k}</td>
               <td className={`border-t border-slate-300 px-0.5 py-1 text-center font-bold ${value.s > 0 ? "bg-red-100 text-red-700" : ""}`}>{value.s}</td>
+            </tr>
+          );
+        })}</tbody>
+      </table>
+    </div>
+  );
+}
+
+function CombinedPositionTable({ title, rows, sideConnector = false, connectorWidth = 42 }) {
+  const cell = "border-r border-t border-slate-300 px-0 py-1 text-center";
+  const selisihCell = (value, last = false) => `${last ? "border-t" : "border-r border-t"} border-slate-300 px-0 py-1 text-center font-bold ${value > 0 ? "bg-red-100 text-red-700" : ""}`;
+  return (
+    <div className="relative z-10 mt-2 border border-slate-500 bg-white">
+      {title && textKey(title) !== "NAMA JABATAN" ? <div className="border-b border-slate-500 bg-white px-1.5 py-1 text-center text-[8px] font-black uppercase">{title}</div> : null}
+      <table className="w-full table-fixed border-collapse text-[8px] leading-tight">
+        <colgroup><col /><col style={{ width: 18 }} />{[0, 1, 2, 3, 4, 5].map((index) => <col key={index} style={{ width: 22 }} />)}</colgroup>
+        <thead>
+          <tr>
+            <th rowSpan={2} className="relative border-b border-r border-slate-400 px-1 py-1 text-left">Nama Jabatan{sideConnector === "left" ? <span className="pointer-events-none absolute -bottom-px right-full border-t border-slate-800" style={{ width: connectorWidth + 1 }} aria-hidden="true" /> : null}</th>
+            <th rowSpan={2} className="border-b border-r border-slate-400 px-0 py-1 text-center">KL</th>
+            <th colSpan={3} className="border-b border-r border-slate-400 px-0.5 py-0.5 text-center">PNS</th>
+            <th colSpan={3} className="border-b border-slate-400 px-0.5 py-0.5 text-center">NON PNS</th>
+          </tr>
+          <tr>{["B", "K", "S", "B", "K", "S"].map((item, index) => <th key={index} className="relative border-b border-r border-slate-400 px-0 py-1 text-center last:border-r-0">{item}{index === 5 && sideConnector === "right" ? <span className="pointer-events-none absolute -bottom-px left-full border-t border-slate-800" style={{ width: connectorWidth + 1 }} aria-hidden="true" /> : null}</th>)}</tr>
+        </thead>
+        <tbody>{rows.map((position) => {
+          const asn = metrics(position, "ASN");
+          const nonAsn = metrics(position, "NON_ASN");
+          return (
+            <tr key={position.id} data-peta-position-id={position.id} className="align-top">
+              <td className="break-words border-r border-t border-slate-300 px-1 py-1"><span className="font-medium">{positionTitle(position)}</span></td>
+              <td className={cell}>{position.kelas_jabatan_menpan || position.kelas_jabatan_orb || "-"}</td>
+              <td className={cell}>{asn.b}</td>
+              <td className={cell}>{asn.k}</td>
+              <td className={selisihCell(asn.s)}>{asn.s}</td>
+              <td className={cell}>{nonAsn.b}</td>
+              <td className={cell}>{nonAsn.k}</td>
+              <td className={selisihCell(nonAsn.s, true)}>{nonAsn.s}</td>
             </tr>
           );
         })}</tbody>
@@ -716,6 +761,10 @@ function PuskesmasChart({ positions, group, search }) {
   const rootDisplay = { ...root, nama_jabatan_menpan: "Administrator Kesehatan Ahli Madya (Kepala Puskesmas Kecamatan)" };
   const spiDisplay = spi ? { ...spi, nama_jabatan_menpan: "Kepala Satuan Pengawas Internal" } : null;
   const ukmDisplay = ukm ? { ...ukm, nama_jabatan_menpan: "Koordinator Satuan Pelaksana Upaya Kesehatan Masyarakat, Keperawatan Kesehatan Masyarakat, Jaringan Pelayanan dan Jejaring Puskesmas" } : null;
+  const functionalFromHead = group === "GABUNG";
+  const visibleFunctional = functionalColumns.map((items) => hasVisiblePositions(items, search));
+  const firstFunctional = visibleFunctional.indexOf(true);
+  const lastFunctional = visibleFunctional.lastIndexOf(true);
 
   return (
     <div className="peta-reference-chart flex w-[1050px] shrink-0 flex-col items-center">
@@ -752,6 +801,7 @@ function PuskesmasChart({ positions, group, search }) {
 
         <div className="relative mt-5 grid grid-cols-[320px_320px_320px] items-start gap-[45px]">
           <span className="pointer-events-none absolute left-[160px] right-[160px] top-0 border-t border-slate-800" aria-hidden="true" />
+          {functionalFromHead && firstFunctional >= 0 ? <span className="pointer-events-none absolute -bottom-5 top-0 border-l border-slate-800" style={{ left: 708 }} aria-hidden="true" /> : null}
           {[
             { key: "pustu", position: pustu, positions: pustuPositions },
             { key: "ukm", position: ukmDisplay, positions: ukmPositions },
@@ -763,7 +813,8 @@ function PuskesmasChart({ positions, group, search }) {
               </div>
           ))}
         </div>
-        <div className="grid grid-cols-[320px_320px_320px] items-start gap-[45px]">
+        <div className={`relative grid grid-cols-[320px_320px_320px] items-start gap-[45px] ${functionalFromHead ? "mt-5" : ""}`}>
+          {functionalFromHead && firstFunctional >= 0 ? <span className="pointer-events-none absolute top-0 border-t border-slate-800" style={{ left: Math.min(firstFunctional * 365 + 160, 708), width: Math.max(lastFunctional * 365 + 160, 708) - Math.min(firstFunctional * 365 + 160, 708) }} aria-hidden="true" /> : null}
           {functionalColumns.map((items, index) => hasVisiblePositions(items, search) ? (
             <div key={index} className="relative pt-5">
               <span className="pointer-events-none absolute left-1/2 top-0 h-5 border-l border-slate-800" aria-hidden="true" />
@@ -854,12 +905,15 @@ function UptChart({ root, positions, group, search, template }) {
 }
 
 export default function PetaJabatanPage() {
+  const combined = Boolean(usePathname()?.endsWith("/peta-jabatan/gabung"));
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [ukpd, setUkpd] = useState("");
   const [template, setTemplate] = useState("");
-  const [group, setGroup] = useState("ASN");
+  const [selectedGroup, setGroup] = useState("ASN");
+  const group = combined ? "GABUNG" : selectedGroup;
+  const [nonAsnTemplates, setNonAsnTemplates] = useState(null);
   const [search, setSearch] = useState("");
   const [exporting, setExporting] = useState("");
   const printAreaRef = useRef(null);
@@ -891,6 +945,9 @@ export default function PetaJabatanPage() {
         if (!response.ok || !body.success) throw new Error(body.message || "Peta jabatan gagal dimuat.");
         if (disposed) return;
         setData(body.data);
+        if (body.data?.mode === "summary") {
+          setNonAsnTemplates(new Set((body.data.summary || []).filter((item) => Number(item.kebutuhan_non_asn) > 0).map((item) => item.template_ukpd)));
+        }
         setError("");
       } catch (reason) {
         if (!disposed && reason.name !== "AbortError" && !silent) setError(reason.message);
@@ -921,10 +978,17 @@ export default function PetaJabatanPage() {
     k: sum.k + Number(group === "ASN" ? position.kebutuhan_asn : position.kebutuhan_non_asn),
     b: sum.b + Number(group === "ASN" ? position.bezetting_asn : position.bezetting_non_asn)
   }), { k: 0, b: 0 }), [data, group]);
+  const combinedTotals = useMemo(() => (data?.positions || []).reduce((sum, position) => ({
+    asn: { b: sum.asn.b + (Number(position.bezetting_asn) || 0), k: sum.asn.k + (Number(position.kebutuhan_asn) || 0) },
+    nonAsn: { b: sum.nonAsn.b + (Number(position.bezetting_non_asn) || 0), k: sum.nonAsn.k + (Number(position.kebutuhan_non_asn) || 0) }
+  }), { asn: { b: 0, k: 0 }, nonAsn: { b: 0, k: 0 } }), [data]);
+  const hasNonAsn = (templateName) => !nonAsnTemplates || nonAsnTemplates.has(templateName);
+  const detailWithoutNonAsn = combined && data?.mode === "detail" && combinedTotals.nonAsn.k === 0;
+  const groupLabel = group === "GABUNG" ? "ASN/PNS dan Non-ASN" : group === "ASN" ? "ASN/PNS" : "Non-ASN";
 
   function exportName(extension) {
     const unit = data?.selectedUkpd || data?.template || "peta-jabatan";
-    const type = group === "ASN" ? "asn" : "non-asn";
+    const type = group === "GABUNG" ? "gabung" : group === "ASN" ? "asn" : "non-asn";
     return `peta-jabatan-${safeFileName(unit)}-${type}.${extension}`;
   }
 
@@ -1028,8 +1092,8 @@ export default function PetaJabatanPage() {
     <div className="flex min-h-0 flex-1 flex-col">
       <PageHeader
         title={<span className="inline-flex flex-wrap items-center gap-3">
-          <span>Peta Jabatan</span>
-          {data?.mode === "detail" ? <span className="flex rounded-lg border border-slate-200 bg-white p-1 shadow-sm">
+          <span>{combined ? "Peta Gabung" : "Peta Jabatan"}</span>
+          {data?.mode === "detail" && !combined ? <span className="flex rounded-lg border border-slate-200 bg-white p-1 shadow-sm">
             {[['ASN', 'ASN/PNS'], ['NON_ASN', 'Non-ASN']].map(([value, label]) => <button key={value} type="button" onClick={() => setGroup(value)} className={`rounded-md px-4 py-2 text-xs font-extrabold ${group === value ? "bg-dinkes-800 text-white" : "text-slate-600 hover:bg-slate-100"}`}>{label}</button>)}
           </span> : null}
         </span>}
@@ -1039,11 +1103,17 @@ export default function PetaJabatanPage() {
           {!loading && !error && data?.mode === "detail" ? <>
             <div className="grid min-w-0 grid-cols-1 gap-2 sm:flex sm:flex-wrap sm:items-stretch sm:justify-end sm:gap-1.5">
               <CompactKpi label="Peta"><p className="min-w-0 truncate text-sm font-black leading-tight text-slate-950 sm:max-w-40">{data.template}</p></CompactKpi>
-              <CompactKpi label={group === "ASN" ? "ASN/PNS" : "Non-ASN"} tone={group === "ASN" ? "blue" : "amber"}>
+              {combined ? [["ASN/PNS", "blue", combinedTotals.asn], ["Non-ASN", "amber", combinedTotals.nonAsn]].map(([label, tone, value]) => (
+                <CompactKpi key={label} label={label} tone={tone}>
+                  <CompactMetric label="B" value={value.b} className={tone === "blue" ? "text-blue-800" : "text-amber-800"} />
+                  <CompactMetric label="K" value={value.k} className={tone === "blue" ? "text-blue-800" : "text-amber-800"} />
+                  <CompactMetric label="S" value={value.b - value.k} className={value.b - value.k > 0 ? "rounded bg-red-100 px-2 py-1 text-red-700" : "text-amber-700"} />
+                </CompactKpi>
+              )) : <CompactKpi label={group === "ASN" ? "ASN/PNS" : "Non-ASN"} tone={group === "ASN" ? "blue" : "amber"}>
                 <CompactMetric label="B" value={totals.b} className={group === "ASN" ? "text-blue-800" : "text-amber-800"} />
                 <CompactMetric label="K" value={totals.k} className={group === "ASN" ? "text-blue-800" : "text-amber-800"} />
                 <CompactMetric label="S" value={totals.b - totals.k} className={totals.b - totals.k > 0 ? "rounded bg-red-100 px-2 py-1 text-red-700" : "text-amber-700"} />
-              </CompactKpi>
+              </CompactKpi>}
             </div>
           </> : null}
           <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:justify-end sm:gap-1.5">
@@ -1056,23 +1126,25 @@ export default function PetaJabatanPage() {
       />
 
       {data?.canFilterUkpd ? <section className="mb-4 grid gap-3 rounded-lg border border-slate-200 bg-white p-3 shadow-sm lg:grid-cols-2">
-        <select className="input" value={ukpd} onChange={(event) => { setUkpd(event.target.value); if (event.target.value) setTemplate(""); }}><option value="">Pilih UKPD</option>{(data?.ukpdOptions || []).map((item) => <option key={item.id_ukpd} value={item.nama_ukpd}>{item.nama_ukpd}</option>)}</select>
-        <select className="input" value={template} onChange={(event) => { setTemplate(event.target.value); setUkpd(""); }}><option value="">Ringkasan seluruh jenis UKPD</option>{(data?.templates || []).sort().map((item) => <option key={item} value={item}>{item}</option>)}</select>
+        <select className="input" value={ukpd} onChange={(event) => { setUkpd(event.target.value); if (event.target.value) setTemplate(""); }}><option value="">Pilih UKPD</option>{(data?.ukpdOptions || []).filter((item) => !combined || hasNonAsn(item.template_ukpd)).map((item) => <option key={item.id_ukpd} value={item.nama_ukpd}>{item.nama_ukpd}</option>)}</select>
+        <select className="input" value={template} onChange={(event) => { setTemplate(event.target.value); setUkpd(""); }}><option value="">Ringkasan seluruh jenis UKPD</option>{(data?.templates || []).filter((item) => !combined || hasNonAsn(item)).sort().map((item) => <option key={item} value={item}>{item}</option>)}</select>
       </section> : null}
 
       {error ? <ErrorState title="Peta jabatan belum dapat ditampilkan" message={error} /> : null}
       {loading ? <div className="surface p-8 text-center text-sm font-semibold text-slate-500">Memuat peta jabatan…</div> : null}
 
       {!loading && !error && data?.mode === "summary" ? (
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{data.summary.map((item) => <button key={item.template_ukpd} type="button" onClick={() => setTemplate(item.template_ukpd)} className="rounded-xl border border-slate-200 bg-white p-5 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-dinkes-300 hover:shadow-md"><div className="flex items-start justify-between gap-3"><Building2 className="h-7 w-7 text-dinkes-700" /><span className="rounded-full bg-slate-100 px-2 py-1 text-xs font-bold text-slate-500">{number(item.jumlah_jabatan)} jabatan</span></div><h2 className="mt-4 font-display text-lg font-black text-slate-950">{item.template_ukpd}</h2><div className="mt-4 grid grid-cols-2 gap-2 text-xs"><Metric label="K ASN" value={item.kebutuhan_asn} tone="blue" /><Metric label="K Non-ASN" value={item.kebutuhan_non_asn} tone="amber" /></div></button>)}</div>
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{data.summary.filter((item) => !combined || Number(item.kebutuhan_non_asn) > 0).map((item) => <button key={item.template_ukpd} type="button" onClick={() => setTemplate(item.template_ukpd)} className="rounded-xl border border-slate-200 bg-white p-5 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-dinkes-300 hover:shadow-md"><div className="flex items-start justify-between gap-3"><Building2 className="h-7 w-7 text-dinkes-700" /><span className="rounded-full bg-slate-100 px-2 py-1 text-xs font-bold text-slate-500">{number(item.jumlah_jabatan)} jabatan</span></div><h2 className="mt-4 font-display text-lg font-black text-slate-950">{item.template_ukpd}</h2><div className="mt-4 grid grid-cols-2 gap-2 text-xs"><Metric label="K ASN" value={item.kebutuhan_asn} tone="blue" /><Metric label="K Non-ASN" value={item.kebutuhan_non_asn} tone="amber" /></div></button>)}</div>
       ) : null}
 
-      {!loading && !error && data?.mode === "detail" ? (
+      {!loading && !error && detailWithoutNonAsn ? <div className="surface p-8 text-center text-sm font-semibold text-slate-500">Jenis UKPD {data.template} tidak memiliki formasi Non-ASN. Gunakan menu <Link href="/peta-jabatan" className="font-bold text-dinkes-800 hover:underline">Peta Jabatan</Link> untuk melihat peta ASN/PNS.</div> : null}
+
+      {!loading && !error && data?.mode === "detail" && !detailWithoutNonAsn ? (
         <>
           <label className="relative mb-4 block"><Search className="pointer-events-none absolute left-3 top-3 h-5 w-5 text-slate-400" /><input className="input pl-10" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Cari nama jabatan pada tabel bagan" /></label>
           <section ref={printAreaRef} className="peta-print-area overflow-x-auto rounded-xl border border-slate-300 bg-white p-4 shadow-sm">
             <div className={`peta-print-content min-w-max ${["RSUD A", "RSUD B", "RSUD C", "RSUD D", "RSKD", "DINAS KESEHATAN", "PUSKESMAS", "SUKU DINAS KOTA", "SUKU DINAS SERIBU", ...UPT_TEMPLATES].includes(data.template) ? "peta-reference-export" : ""}`} data-peta-export-root="true">
-              {["RSUD A", "RSUD B", "RSUD C", "RSUD D", "RSKD", "DINAS KESEHATAN", "PUSKESMAS", "SUKU DINAS KOTA", "SUKU DINAS SERIBU", ...UPT_TEMPLATES].includes(data.template) ? <div className="mb-7 text-center"><h2 className="text-sm font-bold uppercase">Peta Jabatan<br />{["RSUD A", "RSUD B", "RSUD C", "RSUD D"].includes(data.template) ? <>Rumah Sakit Umum Daerah Kelas {data.template.slice(-1)}<br /></> : data.template === "RSKD" ? <>Rumah Sakit Khusus Daerah Duren Sawit<br /></> : data.template === "PUSKESMAS" ? <>Pusat Kesehatan Masyarakat<br /></> : data.template === "SUKU DINAS KOTA" ? <>Suku Dinas Kesehatan Kota Administrasi<br /></> : data.template === "SUKU DINAS SERIBU" ? <>Suku Dinas Kesehatan Kabupaten Administrasi Kepulauan Seribu<br /></> : UPT_TEMPLATES.includes(data.template) ? <>Unit Pelaksana Teknis<br /></> : null}Dinas Kesehatan Provinsi DKI Jakarta</h2><p className="mt-1 text-[10px]">{data.selectedUkpd || data.template} / {group === "ASN" ? "ASN/PNS" : "Non-ASN"}</p></div> : <div className="mb-7 text-center"><Network className="mx-auto h-6 w-6 text-dinkes-700" /><h2 className="mt-2 text-sm font-black uppercase text-slate-950">Peta Jabatan {data.selectedUkpd}</h2><p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">{group === "ASN" ? "ASN/PNS (PNS, CPNS, PPPK)" : "Non-ASN (PPPK Paruh Waktu dan Non PNS/ASN)"}</p></div>}
+              {["RSUD A", "RSUD B", "RSUD C", "RSUD D", "RSKD", "DINAS KESEHATAN", "PUSKESMAS", "SUKU DINAS KOTA", "SUKU DINAS SERIBU", ...UPT_TEMPLATES].includes(data.template) ? <div className="mb-7 text-center"><h2 className="text-sm font-bold uppercase">Peta Jabatan<br />{combined && data.selectedUkpd && data.selectedUkpd !== "Semua UKPD sejenis" ? <>{data.selectedUkpd}<br /></> : ["RSUD A", "RSUD B", "RSUD C", "RSUD D"].includes(data.template) ? <>Rumah Sakit Umum Daerah Kelas {data.template.slice(-1)}<br /></> : data.template === "RSKD" ? <>Rumah Sakit Khusus Daerah Duren Sawit<br /></> : data.template === "PUSKESMAS" ? <>Pusat Kesehatan Masyarakat<br /></> : data.template === "SUKU DINAS KOTA" ? <>Suku Dinas Kesehatan Kota Administrasi<br /></> : data.template === "SUKU DINAS SERIBU" ? <>Suku Dinas Kesehatan Kabupaten Administrasi Kepulauan Seribu<br /></> : UPT_TEMPLATES.includes(data.template) ? <>Unit Pelaksana Teknis<br /></> : null}Dinas Kesehatan Provinsi DKI Jakarta</h2><p className="mt-1 text-[10px]">{data.selectedUkpd || data.template} / {groupLabel}</p></div> : <div className="mb-7 text-center"><Network className="mx-auto h-6 w-6 text-dinkes-700" /><h2 className="mt-2 text-sm font-black uppercase text-slate-950">Peta Jabatan {data.selectedUkpd}</h2><p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">{group === "GABUNG" ? "ASN/PNS dan Non-ASN" : group === "ASN" ? "ASN/PNS (PNS, CPNS, PPPK)" : "Non-ASN (PPPK Paruh Waktu dan Non PNS/ASN)"}</p></div>}
               <div className="flex min-w-max justify-center gap-8 px-8 pb-8">{["SUKU DINAS KOTA", "SUKU DINAS SERIBU"].includes(data.template) ? <SudinkesReferenceChart positions={data.positions || []} group={group} search={search} template={data.template} /> : data.template === "DINAS KESEHATAN" ? <DinkesChart positions={data.positions || []} group={group} search={search} /> : ["RSUD A", "RSUD B", "RSKD"].includes(data.template) ? <RsudABChart template={data.template} root={organizationTrees[0]} positions={data.positions || []} group={group} search={search} /> : data.template === "RSUD C" ? <RsudCChart root={organizationTrees[0]} positions={data.positions || []} group={group} search={search} /> : data.template === "RSUD D" ? <RsudDChart root={organizationTrees[0]} positions={data.positions || []} group={group} search={search} /> : data.template === "PUSKESMAS" ? <PuskesmasChart positions={data.positions || []} group={group} search={search} /> : UPT_TEMPLATES.includes(data.template) ? <UptChart template={data.template} root={organizationTrees[0]} positions={data.positions || []} group={group} search={search} /> : ["SUKU DINAS KOTA", "SUKU DINAS SERIBU"].includes(data.template) ? organizationTrees.map((root) => <SudinkesTree key={root.position.id} root={root} group={group} search={search} template={data.template} />) : organizationTrees.map((root) => <OrganizationNode key={root.position.id} node={root} group={group} search={search} />)}</div>
               {!organizationTrees.length ? <p className="py-10 text-center text-sm text-slate-500">Struktur atasan pada data ini belum membentuk pohon organisasi.</p> : null}
             </div>

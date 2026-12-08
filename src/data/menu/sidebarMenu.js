@@ -27,6 +27,7 @@ export const sidebarMenu = [
     roles: [ROLES.SUPER_ADMIN, ROLES.ADMIN_WILAYAH, ROLES.ADMIN_UKPD],
     children: [
       { label: "Peta Jabatan", href: "/peta-jabatan", icon: Network, roles: [ROLES.SUPER_ADMIN, ROLES.ADMIN_WILAYAH, ROLES.ADMIN_UKPD] },
+      { label: "Peta Gabung", href: "/peta-jabatan/gabung", icon: Network, roles: [ROLES.SUPER_ADMIN, ROLES.ADMIN_WILAYAH, ROLES.ADMIN_UKPD] },
       { label: "Verval Jabatan", href: "/peta-jabatan/data", icon: TableProperties, roles: [ROLES.SUPER_ADMIN, ROLES.ADMIN_WILAYAH, ROLES.ADMIN_UKPD] },
       { label: "Panduan Update Verval dan Peta Jabatan", href: "/Panduan%20Update%20Verval%20dan%20Peta%20Jabatan.pdf", icon: FileText, roles: [ROLES.ADMIN_UKPD], newTab: true },
       { label: "Matriks Jabatan UKPD", href: "/peta-jabatan/matriks", icon: FileSpreadsheet, roles: [ROLES.SUPER_ADMIN, ROLES.ADMIN_WILAYAH] }
@@ -72,6 +73,7 @@ export const desktopMenu = [
     roles: [ROLES.SUPER_ADMIN, ROLES.ADMIN_WILAYAH, ROLES.ADMIN_UKPD],
     children: [
       { label: "Peta Jabatan", href: "/peta-jabatan", icon: Network, roles: [ROLES.SUPER_ADMIN, ROLES.ADMIN_WILAYAH, ROLES.ADMIN_UKPD] },
+      { label: "Peta Gabung", href: "/peta-jabatan/gabung", icon: Network, roles: [ROLES.SUPER_ADMIN, ROLES.ADMIN_WILAYAH, ROLES.ADMIN_UKPD] },
       { label: "Verval Jabatan", href: "/peta-jabatan/data", icon: TableProperties, roles: [ROLES.SUPER_ADMIN, ROLES.ADMIN_WILAYAH, ROLES.ADMIN_UKPD] },
       { label: "Panduan Update Verval dan Peta Jabatan", href: "/Panduan%20Update%20Verval%20dan%20Peta%20Jabatan.pdf", icon: FileText, roles: [ROLES.ADMIN_UKPD], newTab: true },
       { label: "Matriks Jabatan UKPD", href: "/peta-jabatan/matriks", icon: FileSpreadsheet, roles: [ROLES.SUPER_ADMIN, ROLES.ADMIN_WILAYAH] }
